@@ -48,7 +48,7 @@ final class StockageMediasTest extends TestCase
 
     public function testDepotNominalRangeLeFichierEtRenseigneLesMetadonnees(): void
     {
-        $media = $this->stockage()->deposer($this->image('Vue d’atelier.jpg'));
+        $media = $this->stockage()->deposerImage($this->image('Vue d’atelier.jpg'));
 
         self::assertSame('image/jpeg', $media->getMimeType());
         self::assertSame('Vue d’atelier.jpg', $media->getNomOriginal());
@@ -61,7 +61,7 @@ final class StockageMediasTest extends TestCase
     public function testFichierTropVolumineuxEstRefuse(): void
     {
         $this->attendreErreurFichier(
-            fn () => $this->stockage(tailleMaximale: 50)->deposer($this->image()),
+            fn () => $this->stockage(tailleMaximale: 50)->deposerImage($this->image()),
             'dépasse la taille maximale',
         );
     }
@@ -69,7 +69,7 @@ final class StockageMediasTest extends TestCase
     public function testDepassementSignaleParPhpEstRefuse(): void
     {
         $this->attendreErreurFichier(
-            fn () => $this->stockage()->deposer($this->image(erreur: \UPLOAD_ERR_INI_SIZE)),
+            fn () => $this->stockage()->deposerImage($this->image(erreur: \UPLOAD_ERR_INI_SIZE)),
             'dépasse la taille maximale',
         );
     }
@@ -77,7 +77,7 @@ final class StockageMediasTest extends TestCase
     public function testEchecDeDepotEstRefuseSansDetailInterne(): void
     {
         $this->attendreErreurFichier(
-            fn () => $this->stockage()->deposer($this->image(erreur: \UPLOAD_ERR_PARTIAL)),
+            fn () => $this->stockage()->deposerImage($this->image(erreur: \UPLOAD_ERR_PARTIAL)),
             'a échoué',
         );
     }
@@ -86,14 +86,14 @@ final class StockageMediasTest extends TestCase
     {
         $fichier = $this->fichier('plan.gif', 'image/gif', 'GIF89a' . str_repeat("\x00", 20));
 
-        $this->attendreErreurFichier(fn () => $this->stockage()->deposer($fichier), 'images');
+        $this->attendreErreurFichier(fn () => $this->stockage()->deposerImage($fichier), 'images');
     }
 
     public function testContenuQuiNestPasUneImageEstRefuse(): void
     {
         $fichier = $this->fichier('piege.jpg', 'image/jpeg', '<?php echo "non"; ?>');
 
-        $this->attendreErreurFichier(fn () => $this->stockage()->deposer($fichier), 'image');
+        $this->attendreErreurFichier(fn () => $this->stockage()->deposerImage($fichier), 'image');
         self::assertSame([], glob($this->racine . '/*/*/*') ?: []);
     }
 
@@ -103,7 +103,7 @@ final class StockageMediasTest extends TestCase
         self::assertStringContainsString('48.8566', $avecExif);
 
         $stockage = $this->stockage();
-        $media = $stockage->deposer($this->fichier('photo.jpg', 'image/jpeg', $avecExif));
+        $media = $stockage->deposerImage($this->fichier('photo.jpg', 'image/jpeg', $avecExif));
 
         $stocke = (string) file_get_contents($stockage->chemin($media));
         self::assertStringNotContainsString('48.8566', $stocke);
@@ -126,7 +126,7 @@ final class StockageMediasTest extends TestCase
     public function testSuppressionDUnFichierAbsentNestPasUneErreur(): void
     {
         $stockage = $this->stockage();
-        $media = $stockage->deposer($this->image());
+        $media = $stockage->deposerImage($this->image());
         $stockage->supprimerFichier($media);
 
         self::assertFalse($stockage->fichierExiste($media));
@@ -136,7 +136,13 @@ final class StockageMediasTest extends TestCase
 
     private function stockage(?int $tailleMaximale = null): StockageMedias
     {
-        return new StockageMedias(new NettoyeurMetadonnees(), $this->racine, $tailleMaximale ?? 15728640);
+        return new StockageMedias(
+            new NettoyeurMetadonnees(),
+            $this->racine,
+            $tailleMaximale ?? 15728640,
+            $tailleMaximale ?? 524288000,
+            $tailleMaximale ?? 1048576,
+        );
     }
 
     private function attendreErreurFichier(callable $appel, string $fragmentAttendu): void

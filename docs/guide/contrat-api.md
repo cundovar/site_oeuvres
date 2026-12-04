@@ -1,6 +1,6 @@
 # Contrat de l’API des œuvres
 
-Ce document décrit l’API **implémentée** pour les œuvres, séries, catégories et médias : routes publiques en lecture et routes d’administration. Le [contrat d’authentification](/guide/authentification) décrit les routes de session. Les films, les variantes d’images, le traitement vidéo et les pages éditoriales ne sont pas couverts ici et feront l’objet de contrats distincts.
+Ce document décrit l’API **implémentée** pour les œuvres, séries, catégories, médias et films : routes publiques en lecture et routes d’administration. Le [contrat d’authentification](/guide/authentification) décrit les routes de session. Les pages éditoriales et les messages ne sont pas couverts ici et feront l’objet de contrats distincts.
 
 ## Conventions
 
@@ -34,6 +34,8 @@ Les routes publiques sont anonymes et en lecture seule. Les routes `/api/admin/*
 | `GET /api/series` | Séries de l’index avec nombre d’œuvres publiques et période calculée ; pagination. |
 | `GET /api/series/{slug}` | Série publique et ses œuvres publiques ordonnées par `ordreSerie`, puis identifiant. |
 | `GET /api/categories` | Catégories visibles dans les filtres et nombre d’œuvres de l’index ; pagination. |
+| `GET /api/films` | Films de l’index ; pagination. |
+| `GET /api/films/{slug}` | Fiche d’un film publié, avec sa vidéo, ses sous-titres et le film suivant. |
 
 Une œuvre publique renvoie `slug`, `titre`, `presentation`, `annee`, `serie` (slug et titre, ou `null` si la série n’est pas publiée), `categories` (id et nom, ordonnées par identifiant), `media` (`url` et `alt`, ou `null`), `ficheTechnique` (`procede`, `iterations`, `tirage`, `format`, `edition`), `prixSurDemande`, `prix` (chaîne décimale ou `null`), `nombreRestant` et `seo` (`titre` et `description`, ou `null` si aucune surcharge). Une série renvoie `slug`, `titre`, `introduction`, `periode` (`debut` et `fin`, ou `null`), `nombreOeuvres`, `pieceMaitresse` (slug ou `null` si elle n’est pas publique) et `reperes` (`procede`, `tirage`, `exposition`) ; le détail ajoute `oeuvres`. Une catégorie renvoie `id`, `nom` et `nombreOeuvres`.
 
@@ -64,6 +66,13 @@ L’URL de média renvoyée est opaque : `{prefixe}/{id}/{nom-lisible.ext}`, par
 | `PATCH /api/admin/medias/{id}` | Modifier `altFr` et `altEn` ; corps JSON. |
 | `DELETE /api/admin/medias/{id}` | Supprimer le média et son fichier ; 204, ou 409 s’il est encore utilisé. |
 | `GET /api/admin/medias/{id}/fichier` | Aperçu du fichier pour l’administration, quel que soit l’état des œuvres. |
+| `GET /api/admin/films` | Liste paginée ; filtres `statut` et `q`. |
+| `POST /api/admin/films` | Créer un brouillon ; 201 et `Location`. |
+| `GET /api/admin/films/{id}`, `PATCH /api/admin/films/{id}` | Lire et modifier la fiche complète. |
+| `POST /api/admin/films/{id}/publier`, `POST /api/admin/films/{id}/depublier` | Changer le statut après validation. |
+| `DELETE /api/admin/films/{id}` | Supprimer le film et ses sous-titres définitivement ; 204. |
+| `POST /api/admin/films/{id}/sous-titres/{langue}` | Déposer une piste WebVTT (`multipart`) ; remplace celle de la langue. |
+| `DELETE /api/admin/films/{id}/sous-titres/{langue}` | Retirer la piste de cette langue ; 204. |
 
 Les séries et les catégories n’ont pas de corbeille : leur suppression est immédiate et définitive.
 
@@ -91,8 +100,24 @@ Le dépôt se fait en `multipart/form-data` : le fichier dans le champ `fichier`
 
 Rappel : publier une œuvre exige un texte alternatif français non vide sur son média. Ce texte est porté par le média, donc partagé par toutes les œuvres qui l’utilisent.
 
+## Films
+
+Décisions du 4 décembre 2026, implémentées.
+
+**Hébergement et lecture.** Le fichier vidéo est hébergé par le site et servi **tel quel, sans transcodage**. L’artiste dépose un MP4 déjà prêt pour le web (H.264 et AAC), par la même route que les autres médias : le type est déterminé sur le contenu réel, et un média vidéo ne peut pas illustrer une œuvre, de même qu’une image ne peut pas servir de vidéo à un film (422 dans les deux cas). La taille maximale est de 500 Mo (`app.video_max_bytes`), ce qui tient dans une seule requête ; au-delà il faudrait un dépôt fractionné, qui n’existe pas. Les fichiers sont servis avec `Accept-Ranges: bytes` et honorent les requêtes par plage, donc la navigation dans la vidéo fonctionne. Il n’y a **ni variante de qualité, ni débit adaptatif, ni affiche extraite automatiquement** : l’affiche est une image déposée séparément.
+
+**Métadonnées vidéo.** Contrairement aux images, les métadonnées d’un MP4 ne sont **pas retirées** : aucun outil du conteneur ne sait le faire sans réencoder. Un fichier exporté par un logiciel de montage peut donc contenir un nom d’auteur, un logiciel ou une date. À vérifier à la source si c’est un sujet.
+
+**Champs.** Un film porte `slug`, `titreFr`, `titreEn`, `synopsisFr`, `synopsisEn`, `annee`, `dureeSecondes`, `creditsFr`, `creditsEn`, `afficheId`, `videoId`, `visibleIndex`, `miseEnAvant` et `ordreIndex`. La durée est **saisie à la main**, en secondes strictement positives : sans outil vidéo, elle ne peut pas être lue dans le fichier. Il n’y a pas de surcharges SEO ni de bloc « sélections et festivals ».
+
+**Publication.** Publier un film exige un titre français, un slug valide, une affiche dont le texte alternatif français n’est pas vide, et un fichier vidéo ; sinon 422 sur `afficheId` ou `videoId`. Un film publié et `visibleIndex` figure dans l’index ; publié mais masqué, il reste accessible par son slug. Un brouillon répond 404, et sa vidéo comme ses sous-titres ne sont pas servis. **Un seul film est à la une**, le précédent étant retiré dans la même transaction, l’unicité étant garantie par un index en base. Les films **n’ont pas de corbeille** : leur suppression est immédiate et définitive, comme pour les séries et les catégories ; elle retire les pistes de sous-titres et leurs fichiers, mais conserve l’affiche et la vidéo, qui appartiennent à la médiathèque.
+
+**Film suivant.** Il est **déduit de l’ordre d’affichage public** et n’est pas stocké : la fiche renvoie `suivant` (slug et titre), c’est-à-dire le film qui suit dans l’index, en revenant au premier après le dernier. Changer `ordreIndex` change donc la suite sans rien saisir, et dépublier un film le retire de la chaîne sans laisser de référence cassée. `suivant` vaut `null` s’il n’y a qu’un seul film public.
+
+**Sous-titres.** Une piste **WebVTT** par langue, `fr` et `en`, déposée en `multipart/form-data` sur une route propre au film ; le contenu réel doit commencer par `WEBVTT`, sinon 422. Déposer pour une langue déjà présente remplace la piste et son fichier. Les pistes sont servies sur `/sous-titres/{id}/{langue}.vtt`, uniquement si leur film est publié, avec le type `text/vtt`. Une langue hors `fr` et `en` n’est pas une route et répond 404. La taille est limitée à 1 Mo (`app.sous_titre_max_bytes`).
+
 ## Ce que cette API ne fait pas
 
-Ces opérations ne sont ni implémentées ni contractées : dépôt et traitement de vidéos, films et sous-titres, textes des pages fixes et réglages, messages de contact, fusion de catégories, réordonnancement groupé, règles de concurrence associées et purge automatique de la corbeille. Le traitement vidéo est reporté avec les films : il demande `ffmpeg`, une file d’attente et une capacité d’hébergement encore indécise, et les champs `duree`, `etatTraitement`, `progressionTraitement` et `erreurTraitement` du média restent donc inutilisés. Les dérivés d’images ne figurent pas ici : ils relèvent désormais du front, par décision.
+Ces opérations ne sont ni implémentées ni contractées : textes des pages fixes et réglages, messages de contact, fusion de catégories, réordonnancement groupé, règles de concurrence associées et purge automatique de la corbeille. Le **transcodage vidéo** n’existe pas, par décision : les champs `duree`, `etatTraitement`, `progressionTraitement` et `erreurTraitement` du média restent inutilisés, la durée affichée étant celle saisie sur le film. Les dérivés d’images ne figurent pas ici non plus : ils relèvent du front, par décision.
 
-Restent également à trancher : l’activation de la langue anglaise, la forme unique des erreurs de session et des erreurs métier, la stratégie de sauvegarde du répertoire des médias et le service des fichiers par un cache ou un serveur web en production, qui pourra remplacer la lecture par PHP sans changer les URL.
+Restent également à trancher : l’activation de la langue anglaise, la forme unique des erreurs de session et des erreurs métier, la stratégie de sauvegarde du répertoire des médias, et le service des fichiers par un cache ou un serveur web en production, qui pourra remplacer la lecture par PHP sans changer les URL. Ce dernier point devient plus sensible avec la vidéo : servir plusieurs centaines de mégaoctets par PHP n’est pas une solution de production durable, et aucune mesure de charge n’a été faite.

@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Api\RessourceIntrouvable;
 use App\Entity\Media;
+use App\Repository\FilmRepository;
 use App\Repository\OeuvreRepository;
 use App\Service\ServiceFichiersMedias;
 use Doctrine\ORM\EntityManagerInterface;
@@ -22,7 +23,8 @@ final class MediasController extends AbstractController
      * publique. Le nom de fichier de l'URL est lisible mais indifférent : seul
      * l'identifiant résout le média, et le chemin de stockage n'est jamais
      * déductible de l'URL. Un média rattaché uniquement à un brouillon ou à une
-     * œuvre en corbeille répond 404, comme l'œuvre elle-même.
+     * œuvre en corbeille répond 404, comme l'œuvre elle-même. Une affiche ou une
+     * vidéo de film publié est servie de la même façon.
      */
     #[Route(
         '/medias/{id}/{nomFichier}',
@@ -34,10 +36,13 @@ final class MediasController extends AbstractController
         int $id,
         EntityManagerInterface $entityManager,
         OeuvreRepository $oeuvres,
+        FilmRepository $films,
         ServiceFichiersMedias $fichiers,
     ): Response {
         $media = $entityManager->find(Media::class, $id);
-        if ($media === null || !$oeuvres->mediaIllustreUneOeuvrePublique($media)) {
+        $public = $media !== null
+            && ($oeuvres->mediaIllustreUneOeuvrePublique($media) || $films->mediaAppartientAUnFilmPublie($media));
+        if (!$public) {
             throw new RessourceIntrouvable();
         }
 

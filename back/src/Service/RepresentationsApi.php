@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Entity\Categorie;
+use App\Entity\Film;
 use App\Entity\Media;
 use App\Entity\Oeuvre;
 use App\Entity\Serie;
+use App\Entity\SousTitre;
 use App\Enum\StatutPublication;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -22,6 +24,7 @@ final class RepresentationsApi
         private readonly EntityManagerInterface $entityManager,
         private readonly StockageMedias $stockage,
         #[Autowire('%app.media_url_prefix%')] private readonly string $prefixeMediaUrl,
+        #[Autowire('%app.sous_titre_url_prefix%')] private readonly string $prefixeSousTitreUrl,
     ) {
     }
 
@@ -156,6 +159,93 @@ final class RepresentationsApi
     }
 
     /**
+     * Film public. Le film suivant est déduit de l'ordre d'affichage et fourni
+     * par l'appelant ; il n'est pas stocké.
+     *
+     * @return array<string, mixed>
+     */
+    public function filmPublic(Film $film, ?Film $suivant): array
+    {
+        $affiche = $film->getAffiche();
+        $video = $film->getVideo();
+
+        return [
+            'slug' => $film->getSlug(),
+            'titre' => $film->getTitreFr(),
+            'synopsis' => $film->getSynopsisFr(),
+            'annee' => $film->getAnnee(),
+            'dureeSecondes' => $film->getDureeSecondes(),
+            'credits' => $film->getCreditsFr(),
+            'affiche' => $affiche === null
+                ? null
+                : ['url' => $this->urlMedia($affiche), 'alt' => $affiche->getAltFr()],
+            'video' => $video === null
+                ? null
+                : ['url' => $this->urlMedia($video), 'mimeType' => $video->getMimeType()],
+            'sousTitres' => $this->sousTitresPublics($film),
+            'suivant' => $suivant === null
+                ? null
+                : ['slug' => $suivant->getSlug(), 'titre' => $suivant->getTitreFr()],
+        ];
+    }
+
+    /**
+     * Entrée de la liste publique des films : sans vidéo ni sous-titres, qui
+     * n'ont de sens que sur la fiche.
+     *
+     * @return array<string, mixed>
+     */
+    public function filmPublicResume(Film $film): array
+    {
+        $affiche = $film->getAffiche();
+
+        return [
+            'slug' => $film->getSlug(),
+            'titre' => $film->getTitreFr(),
+            'synopsis' => $film->getSynopsisFr(),
+            'annee' => $film->getAnnee(),
+            'dureeSecondes' => $film->getDureeSecondes(),
+            'miseEnAvant' => $film->isMiseEnAvant(),
+            'affiche' => $affiche === null
+                ? null
+                : ['url' => $this->urlMedia($affiche), 'alt' => $affiche->getAltFr()],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function filmAdmin(Film $film): array
+    {
+        $affiche = $film->getAffiche();
+        $video = $film->getVideo();
+
+        return [
+            'id' => $film->getId(),
+            'slug' => $film->getSlug(),
+            'statut' => $film->getStatut()->value,
+            'titreFr' => $film->getTitreFr(),
+            'titreEn' => $film->getTitreEn(),
+            'synopsisFr' => $film->getSynopsisFr(),
+            'synopsisEn' => $film->getSynopsisEn(),
+            'annee' => $film->getAnnee(),
+            'dureeSecondes' => $film->getDureeSecondes(),
+            'creditsFr' => $film->getCreditsFr(),
+            'creditsEn' => $film->getCreditsEn(),
+            'afficheId' => $affiche?->getId(),
+            'affiche' => $affiche === null ? null : $this->mediaAdmin($affiche),
+            'videoId' => $video?->getId(),
+            'video' => $video === null ? null : $this->mediaAdmin($video),
+            'sousTitres' => $this->sousTitresAdmin($film),
+            'visibleIndex' => $film->isVisibleIndex(),
+            'miseEnAvant' => $film->isMiseEnAvant(),
+            'ordreIndex' => $film->getOrdreIndex(),
+            'createdAt' => $this->date($film->getCreatedAt()),
+            'updatedAt' => $this->date($film->getUpdatedAt()),
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function oeuvreAdmin(Oeuvre $oeuvre): array
@@ -273,6 +363,58 @@ final class RepresentationsApi
             'createdAt' => $this->date($media->getCreatedAt()),
             'updatedAt' => $this->date($media->getUpdatedAt()),
         ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function sousTitresPublics(Film $film): array
+    {
+        return array_map(
+            fn (SousTitre $sousTitre): array => [
+                'langue' => $sousTitre->getLangue()->value,
+                'url' => $this->urlSousTitre($sousTitre),
+            ],
+            $this->sousTitresOrdonnes($film),
+        );
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function sousTitresAdmin(Film $film): array
+    {
+        return array_map(
+            fn (SousTitre $sousTitre): array => [
+                'id' => $sousTitre->getId(),
+                'langue' => $sousTitre->getLangue()->value,
+                'nomOriginal' => $sousTitre->getNomOriginal(),
+                'taille' => (int) $sousTitre->getTaille(),
+                'url' => $this->urlSousTitre($sousTitre),
+                'createdAt' => $this->date($sousTitre->getCreatedAt()),
+                'updatedAt' => $this->date($sousTitre->getUpdatedAt()),
+            ],
+            $this->sousTitresOrdonnes($film),
+        );
+    }
+
+    /**
+     * @return list<SousTitre>
+     */
+    private function sousTitresOrdonnes(Film $film): array
+    {
+        $sousTitres = $film->getSousTitres()->toArray();
+        usort(
+            $sousTitres,
+            static fn (SousTitre $a, SousTitre $b): int => $a->getLangue()->value <=> $b->getLangue()->value,
+        );
+
+        return array_values($sousTitres);
+    }
+
+    private function urlSousTitre(SousTitre $sousTitre): string
+    {
+        return sprintf('%s/%d/%s.vtt', rtrim($this->prefixeSousTitreUrl, '/'), $sousTitre->getId(), $sousTitre->getLangue()->value);
     }
 
     private function slugPieceMaitressePublique(Serie $serie): ?string

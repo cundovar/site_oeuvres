@@ -10,7 +10,7 @@ docker compose up --build
 
 Le front est accessible sur `http://localhost:3000` et le back sur `http://localhost:18080`. Symfony ne sert aucune page à la racine : une erreur 404 y est attendue. Les routes métier sont sous `/api` et `/api/admin`, et les fichiers de médias sous `/medias` ([contrat API](/guide/contrat-api)).
 
-Les médias déposés sont écrits dans `back/var/medias`, hors du dépôt Git. L'image Docker du back autorise `upload_max_filesize=15M` et `post_max_size=20M` pour le dépôt d'images ; après modification du `Dockerfile`, reconstruire avec `docker compose build back`.
+Les médias déposés sont écrits dans `back/var/medias`, hors du dépôt Git. L'image Docker du back autorise `upload_max_filesize=500M` et `post_max_size=520M`, pour couvrir les images (15 Mo) et les vidéos de films (500 Mo) ; après modification du `Dockerfile`, reconstruire avec `docker compose build back`.
 
 Le front réécrit `/api`, `/api/admin` et `/medias` vers le backend (`BACK_ORIGIN`), et optimise les images à la volée : les formats et largeurs retenus sont dans `front/next.config.ts`. Le backend ne génère aucun dérivé.
 

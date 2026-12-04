@@ -42,7 +42,8 @@ Ces tests utilisent une base `oeuvres_test` isolée, créée par le script `dock
 - `AccesAdministrationApiTest` : refus des routes d'administration sans session ;
 - `MediasApiTest` : dépôt, URL publiques, accès au fichier, refus de type et de suppression ;
 - `StockageMediasTest` : validation du dépôt au niveau du service, dépassement de taille compris ;
-- `NettoyeurMetadonneesTest` : retrait des métadonnées par format, et contenu inattendu laissé intact.
+- `NettoyeurMetadonneesTest` : retrait des métadonnées par format, et contenu inattendu laissé intact ;
+- `FilmsApiTest` : films et sous-titres, publication, film suivant, mise à la une, service des fichiers et requêtes par plage.
 
 Les tests de médias déposent de vrais fichiers dans `back/var/medias-test`, distinct du stockage de développement `back/var/medias`, et le vident après chaque test.
 

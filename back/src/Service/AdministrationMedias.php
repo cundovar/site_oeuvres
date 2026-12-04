@@ -9,6 +9,7 @@ use App\Api\ErreurValidation;
 use App\Api\Pagination;
 use App\Api\RessourceIntrouvable;
 use App\Entity\Media;
+use App\Repository\FilmRepository;
 use App\Repository\MediaRepository;
 use App\Repository\OeuvreRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -24,6 +25,7 @@ final class AdministrationMedias
         private readonly EntityManagerInterface $entityManager,
         private readonly MediaRepository $medias,
         private readonly OeuvreRepository $oeuvres,
+        private readonly FilmRepository $films,
         private readonly StockageMedias $stockage,
     ) {
     }
@@ -54,7 +56,7 @@ final class AdministrationMedias
      */
     public function deposer(UploadedFile $fichier, array $donnees): Media
     {
-        $media = $this->stockage->deposer($fichier);
+        $media = $this->rangerSelonLeType($fichier);
 
         $erreurs = [];
         $this->ecrireTextesAlternatifs($media, $donnees, $erreurs);
@@ -93,22 +95,62 @@ final class AdministrationMedias
     }
 
     /**
-     * Supprime le média et son fichier. Refusé tant qu'une œuvre le référence,
-     * y compris une œuvre en corbeille : la réponse nomme les œuvres en cause.
+     * Supprime le média et son fichier. Refusé tant qu'une œuvre ou un film le
+     * référence, œuvres en corbeille comprises : la réponse nomme les contenus
+     * en cause.
      */
     public function supprimer(Media $media): void
     {
-        $nombre = $this->oeuvres->nombreUtilisationsDuMedia($media);
-        if ($nombre > 0) {
-            throw new ConflitRessource(
-                sprintf('Ce média illustre %d œuvre%s ; détachez-le avant de le supprimer.', $nombre, $nombre > 1 ? 's' : ''),
-                ['oeuvres' => $this->oeuvres->slugsUtilisantLeMedia($media)],
-            );
+        $utilisations = array_filter([
+            'oeuvres' => $this->oeuvres->slugsUtilisantLeMedia($media),
+            'films' => $this->films->slugsUtilisantLeMedia($media),
+        ]);
+
+        if ($utilisations !== []) {
+            throw new ConflitRessource($this->messageConflit($utilisations), $utilisations);
         }
 
         $this->entityManager->remove($media);
         $this->entityManager->flush();
         $this->stockage->supprimerFichier($media);
+    }
+
+    /**
+     * Le type est déterminé par le contenu réel du fichier, pas par son nom.
+     */
+    private function rangerSelonLeType(UploadedFile $fichier): Media
+    {
+        $mimeType = (string) $fichier->getMimeType();
+
+        if (array_key_exists($mimeType, StockageMedias::TYPES_VIDEO)) {
+            return $this->stockage->deposerVideo($fichier);
+        }
+
+        if (array_key_exists($mimeType, StockageMedias::TYPES_IMAGE)) {
+            return $this->stockage->deposerImage($fichier);
+        }
+
+        throw new ErreurValidation(['fichier' => [sprintf(
+            'Seules les images %s et les vidéos %s sont acceptées.',
+            implode(', ', array_map(strtoupper(...), StockageMedias::TYPES_IMAGE)),
+            implode(', ', array_map(strtoupper(...), StockageMedias::TYPES_VIDEO)),
+        )]]);
+    }
+
+    /**
+     * @param array<string, list<string>> $utilisations
+     */
+    private function messageConflit(array $utilisations): string
+    {
+        $parties = [];
+        foreach ($utilisations as $type => $slugs) {
+            $nombre = count($slugs);
+            $parties[] = $type === 'films'
+                ? sprintf('%d film%s', $nombre, $nombre > 1 ? 's' : '')
+                : sprintf('%d œuvre%s', $nombre, $nombre > 1 ? 's' : '');
+        }
+
+        return sprintf('Ce média est utilisé par %s ; détachez-le avant de le supprimer.', implode(' et ', $parties));
     }
 
     /**

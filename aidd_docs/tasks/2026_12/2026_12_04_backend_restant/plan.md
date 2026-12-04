@@ -20,8 +20,8 @@ L’API œuvres, séries et catégories est en cours de réalisation dans l’ar
 | --- | --- | --- | --- |
 | 1 | Préparer et vérifier le socle | [phase-1.md](./phase-1.md) | Terminée le 4 décembre 2026 |
 | 2 | Stockage et API des médias | [phase-2.md](./phase-2.md) | Terminée le 4 décembre 2026 |
-| 3 | Variantes d’images et traitement vidéo | [phase-3.md](./phase-3.md) | Images faites ; vidéo reportée en phase 4 |
-| 4 | Films et sous-titres | [phase-4.md](./phase-4.md) | En attente de décisions |
+| 3 | Variantes d’images et traitement vidéo | [phase-3.md](./phase-3.md) | Images faites ; transcodage écarté en phase 4 |
+| 4 | Films et sous-titres | [phase-4.md](./phase-4.md) | Terminée le 4 décembre 2026 |
 | 5 | Textes des pages fixes et réglages | [phase-5.md](./phase-5.md) | En attente de décisions |
 | 6 | Messages et contact | [phase-6.md](./phase-6.md) | En attente de décisions |
 | 7 | Fonctions métier complémentaires | [phase-7.md](./phase-7.md) | En attente de décisions |
@@ -48,6 +48,6 @@ La phase 2 est terminée. L'utilisateur a tranché le 4 décembre 2026 : stockag
 
 Le volet images de la phase 3 est terminé. L'utilisateur a tranché le 4 décembre 2026 : les variantes sont produites à la volée par Next.js et le backend ne sert que l'original, en AVIF puis WebP aux largeurs 480/960/1440/1920 et 240/320/480 ; les métadonnées EXIF sont retirées à la réception, le profil ICC étant conservé. Ce choix supprime d'un coup les dérivés stockés, les états de traitement et la reprise après échec que la phase prévoyait. Le conteneur n'ayant aucune extension d'image, le nettoyage des métadonnées est écrit en PHP pur au niveau du conteneur de fichier, sans réencodage. 114 tests passent.
 
-Le traitement vidéo est reporté avec les films : il demande ffmpeg, une file d'attente et une capacité d'hébergement encore indécise.
+La phase 4 est terminée. L'utilisateur a tranché le 4 décembre 2026 : la vidéo est hébergée par le site et servie telle quelle, sans transcodage, ce qui écarte définitivement ffmpeg et la file d'attente que la phase 3 avait reportés ; les sous-titres sont des fichiers WebVTT par langue ; le film suivant se déduit de l'ordre d'affichage, donc aucune référence à maintenir ; la fiche porte synopsis, année, durée saisie et crédits. Les maquettes Penpot étant inaccessibles, le modèle vient de ces réponses et non des maquettes. 144 tests passent.
 
-Les phases 4 à 7 et le reste de la phase 8 commencent toutes par une décision de l'utilisateur (modèle des films et stratégie vidéo, inventaire des pages fixes, politique de conservation des messages, règles de fusion et de purge, topologie de production). Ces décisions ne sont pas prises ; aucune n'a été inventée.
+Les phases 5 à 7 et le reste de la phase 8 commencent toutes par une décision de l'utilisateur (inventaire des pages fixes et de leurs clés de texte, politique de conservation des messages, règles de fusion et de purge, topologie de production). Ces décisions ne sont pas prises ; aucune n'a été inventée.

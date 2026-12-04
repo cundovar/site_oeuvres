@@ -37,6 +37,15 @@ final class AccesAdministrationApiTest extends ContratApiTestCase
         yield 'modification de média' => ['PATCH', '/api/admin/medias/1'];
         yield 'suppression de média' => ['DELETE', '/api/admin/medias/1'];
         yield 'aperçu du fichier' => ['GET', '/api/admin/medias/1/fichier'];
+        yield 'liste des films' => ['GET', '/api/admin/films'];
+        yield 'création de film' => ['POST', '/api/admin/films'];
+        yield 'fiche de film' => ['GET', '/api/admin/films/1'];
+        yield 'modification de film' => ['PATCH', '/api/admin/films/1'];
+        yield 'publication de film' => ['POST', '/api/admin/films/1/publier'];
+        yield 'dépublication de film' => ['POST', '/api/admin/films/1/depublier'];
+        yield 'suppression de film' => ['DELETE', '/api/admin/films/1'];
+        yield 'dépôt de sous-titre' => ['POST', '/api/admin/films/1/sous-titres/fr'];
+        yield 'suppression de sous-titre' => ['DELETE', '/api/admin/films/1/sous-titres/fr'];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('routesProtegees')]
@@ -50,7 +59,7 @@ final class AccesAdministrationApiTest extends ContratApiTestCase
 
     public function testLesRoutesPubliquesRestentAnonymes(): void
     {
-        foreach (['/api/oeuvres', '/api/series', '/api/categories'] as $uri) {
+        foreach (['/api/oeuvres', '/api/series', '/api/categories', '/api/films'] as $uri) {
             $this->requete('GET', $uri);
             self::assertResponseStatusCodeSame(200);
         }
@@ -60,11 +69,12 @@ final class AccesAdministrationApiTest extends ContratApiTestCase
      * La route de fichier est anonyme par construction : elle ne demande pas de
      * session, mais ne sert que les médias d'une œuvre publique.
      */
-    public function testLaRouteDeFichierEstAnonymeEtRepond404SansOeuvrePublique(): void
+    public function testLesRoutesDeFichiersSontAnonymesEtRepondent404SansContenuPublie(): void
     {
-        $this->requete('GET', '/medias/1/quelconque.jpg');
-
-        self::assertResponseStatusCodeSame(404);
-        self::assertSame('NOT_FOUND', $this->contenu()['error']['code']);
+        foreach (['/medias/1/quelconque.jpg', '/sous-titres/1/fr.vtt'] as $uri) {
+            $this->requete('GET', $uri);
+            self::assertResponseStatusCodeSame(404);
+            self::assertSame('NOT_FOUND', $this->contenu()['error']['code']);
+        }
     }
 }

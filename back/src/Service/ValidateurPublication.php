@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Entity\Film;
 use App\Entity\Oeuvre;
 use App\Entity\Serie;
 use App\Repository\OeuvreRepository;
@@ -54,6 +55,33 @@ final class ValidateurPublication
         }
         if ($this->oeuvres->nombrePubliques($serie) === 0) {
             $erreurs['oeuvres'] = ['La série doit contenir au moins une œuvre publique pour être publiée.'];
+        }
+
+        return $erreurs;
+    }
+
+    /**
+     * Publier un film exige un titre français, un slug valide, une affiche avec
+     * un texte alternatif français et un fichier vidéo.
+     *
+     * @return array<string, list<string>>
+     */
+    public function erreursFilm(Film $film): array
+    {
+        $erreurs = [];
+        if (trim($film->getTitreFr()) === '') {
+            $erreurs['titreFr'] = ['Un titre français est requis pour publier.'];
+        }
+        if (!self::slugValide($film->getSlug())) {
+            $erreurs['slug'] = ['Un slug valide est requis pour publier.'];
+        }
+
+        $affiche = $film->getAffiche();
+        if ($affiche === null || trim((string) $affiche->getAltFr()) === '') {
+            $erreurs['afficheId'] = ['Une affiche avec un texte alternatif français est requise pour publier.'];
+        }
+        if ($film->getVideo() === null) {
+            $erreurs['videoId'] = ['Un fichier vidéo est requis pour publier.'];
         }
 
         return $erreurs;

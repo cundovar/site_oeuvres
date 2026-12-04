@@ -13,6 +13,7 @@ use App\Entity\Media;
 use App\Entity\Oeuvre;
 use App\Entity\Serie;
 use App\Enum\StatutPublication;
+use App\Enum\TypeMedia;
 use App\Repository\OeuvreRepository;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -247,6 +248,8 @@ final class AdministrationOeuvres
                 $media = $this->entityManager->find(Media::class, $id);
                 if ($media === null) {
                     $erreurs['mediaId'] = ['Le média indiqué est inconnu.'];
+                } elseif ($media->getType() !== TypeMedia::Image) {
+                    $erreurs['mediaId'] = ['Le média d’une œuvre doit être une image.'];
                 } else {
                     $oeuvre->setMedia($media);
                 }

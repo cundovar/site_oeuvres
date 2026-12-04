@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction : Films et sous-titres
@@ -46,3 +46,11 @@ journey
 | Task | Acceptance criteria |
 | --- | --- |
 | 1 | Un film valide peut être administré et consulté publiquement selon ses règles de publication. |
+
+## Décisions et réalisation, 4 décembre 2026
+
+Décidé par l'utilisateur : le fichier vidéo est hébergé par le site et servi tel quel, sans transcodage ; les sous-titres sont des fichiers WebVTT, un par langue ; le film suivant est déduit de l'ordre d'affichage ; la fiche porte un synopsis, une année, une durée et des crédits, sans bloc « sélections et festivals ».
+
+Réalisé : entités `Film` et `SousTitre` et leur migration, dépôt vidéo et WebVTT dans le stockage existant, API publique et d'administration avec publication, mise à la une unique, suppression et pistes de sous-titres, service des fichiers avec requêtes par plage. Les maquettes Penpot n'étaient pas accessibles (aucun connecteur configuré) : le modèle vient des réponses de l'utilisateur, pas des maquettes.
+
+Sans objet par décision : visibilité pendant l'encodage, états de traitement, reprise après échec, affiche extraite automatiquement. Limite connue : les métadonnées d'un MP4 ne sont pas retirées, faute d'outil, et la charge de diffusion n'a pas été mesurée.

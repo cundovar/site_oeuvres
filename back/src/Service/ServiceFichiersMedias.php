@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Api\RessourceIntrouvable;
 use App\Entity\Media;
+use App\Entity\SousTitre;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,6 +22,25 @@ final class ServiceFichiersMedias
     }
 
     /**
+     * Sert une piste de sous-titres. Le type est fixé par le serveur : le
+     * contenu a été validé au dépôt comme étant du WebVTT.
+     */
+    public function reponseSousTitre(SousTitre $sousTitre, bool $cachePublic): Response
+    {
+        $chemin = $sousTitre->getCheminStockage();
+        if (!$this->stockage->fichierInterneExiste($chemin)) {
+            throw new RessourceIntrouvable();
+        }
+
+        return $this->preparer(
+            $this->stockage->cheminAbsolu($chemin),
+            'text/vtt; charset=utf-8',
+            $sousTitre->getLangue()->value . '.vtt',
+            $cachePublic,
+        );
+    }
+
+    /**
      * @param bool $cachePublic vrai pour la route publique, dont les réponses
      *                          peuvent être mises en cache par les
      *                          intermédiaires ; faux pour l'aperçu
@@ -32,13 +52,25 @@ final class ServiceFichiersMedias
             throw new RessourceIntrouvable();
         }
 
-        $reponse = new BinaryFileResponse($this->stockage->chemin($media));
-        $reponse->headers->set('Content-Type', $media->getMimeType());
-        $reponse->setContentDisposition(
-            HeaderUtils::DISPOSITION_INLINE,
+        return $this->preparer(
+            $this->stockage->chemin($media),
+            $media->getMimeType(),
             $this->stockage->nomPublic($media),
+            $cachePublic,
         );
+    }
+
+    /**
+     * BinaryFileResponse honore les requêtes par plage, ce qui permet de
+     * naviguer dans une vidéo servie telle quelle.
+     */
+    private function preparer(string $chemin, string $typeContenu, string $nomFichier, bool $cachePublic): Response
+    {
+        $reponse = new BinaryFileResponse($chemin);
+        $reponse->headers->set('Content-Type', $typeContenu);
+        $reponse->setContentDisposition(HeaderUtils::DISPOSITION_INLINE, $nomFichier);
         $reponse->headers->set('X-Content-Type-Options', 'nosniff');
+        $reponse->headers->set('Accept-Ranges', 'bytes');
 
         if ($cachePublic) {
             $reponse->setPublic();

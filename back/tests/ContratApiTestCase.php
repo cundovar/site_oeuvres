@@ -69,7 +69,15 @@ abstract class ContratApiTestCase extends WebTestCase
         $client = static::createClient();
         $client->disableReboot();
         $em = self::getContainer()->get(EntityManagerInterface::class);
-        foreach (['App\Entity\Serie', 'App\Entity\Oeuvre', 'App\Entity\Categorie', 'App\Entity\Media', 'App\Entity\Administrateur'] as $entite) {
+        foreach ([
+            'App\Entity\SousTitre',
+            'App\Entity\Film',
+            'App\Entity\Serie',
+            'App\Entity\Oeuvre',
+            'App\Entity\Categorie',
+            'App\Entity\Media',
+            'App\Entity\Administrateur',
+        ] as $entite) {
             $em->createQuery(sprintf('DELETE FROM %s e', $entite))->execute();
         }
         $em->clear();
@@ -238,6 +246,27 @@ abstract class ContratApiTestCase extends WebTestCase
         $reponse->sendContent();
 
         return (string) ob_get_clean();
+    }
+
+    /**
+     * MP4 minimal : un en-tête ftyp suivi d'une boîte vide. Suffisant pour
+     * éprouver le dépôt, qui ne décode pas la vidéo.
+     */
+    protected function videoTeleversee(string $nom = 'film.mp4'): UploadedFile
+    {
+        $ftyp = "\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2mp41";
+        $libre = "\x00\x00\x00\x08free";
+
+        return $this->fichierTeleverse($nom, 'video/mp4', $ftyp . $libre . str_repeat("\x00", 256));
+    }
+
+    protected function sousTitreTeleverse(string $nom = 'film-fr.vtt', ?string $contenu = null): UploadedFile
+    {
+        return $this->fichierTeleverse(
+            $nom,
+            'text/vtt',
+            $contenu ?? "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nPremière réplique.\n",
+        );
     }
 
     protected function dossierTemporaire(): string

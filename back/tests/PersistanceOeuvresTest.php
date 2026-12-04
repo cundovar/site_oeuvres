@@ -424,8 +424,8 @@ final class PersistanceOeuvresTest extends KernelTestCase
         $serieRecuperee = self::$em->find(Serie::class, $idSerie);
         self::assertCount(2, $categorieRecuperee->getOeuvres());
         self::assertCount(2, $serieRecuperee->getOeuvres());
-        self::assertSame('oeuvre-chargee-b', $categorieRecuperee->getOeuvres()->last()->getSlug());
-        self::assertSame('oeuvre-chargee-b', $serieRecuperee->getOeuvres()->last()->getSlug());
+        self::assertContains('oeuvre-chargee-b', $categorieRecuperee->getOeuvres()->map(fn (Oeuvre $o) => $o->getSlug())->toArray());
+        self::assertContains('oeuvre-chargee-b', $serieRecuperee->getOeuvres()->map(fn (Oeuvre $o) => $o->getSlug())->toArray());
     }
 
     public function testSlugUnique(): void

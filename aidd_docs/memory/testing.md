@@ -1,7 +1,10 @@
 # Tests
 
-- Back : PHPUnit (`back/phpunit.dist.xml`, `back/tests/`) via `docker compose exec back php vendor/bin/phpunit`, base `oeuvres_test` isolée. Deux classes : persistance/invariants du modèle et sécurité de l'administration.
+- Back : PHPUnit (`back/phpunit.dist.xml`, `back/tests/`) via `docker compose exec back php vendor/bin/phpunit`, base `oeuvres_test` isolée. Classes : persistance/invariants du modèle, sécurité de l'administration, et pour l'API `ContratApiTestCase` (socle), `ApiPubliqueTest`, `AdministrationOeuvresApiTest`, `AdministrationSeriesCategoriesApiTest`, `AccesAdministrationApiTest`, `MediasApiTest`, `StockageMediasTest` et `NettoyeurMetadonneesTest` (fixtures d'images porteuses de métadonnées dans `FixturesImages`).
+- Les tests de médias écrivent de vrais fichiers dans `back/var/medias-test` (paramètre `app.media_dir` surchargé par `when@test`), vidé après chaque test ; ne jamais faire pointer ce paramètre sur le stockage de développement.
 - Pièges connus : les services Symfony sont réinitialisés entre requêtes BrowserKit, donc les événements mailer ne survivent pas à une requête suivante (assertions d'e-mails immédiates) ; les jetons CSRF de session sont détruits à la migration de session lors de la connexion ; l'hydratation d'une collection inverse par Doctrine écrase les modifications en attente de l'entité concernée — synchroniser les collections avant d'écrire le côté propriétaire et ne jamais initialiser un fantôme pendant un changement d'association.
 - La base de test dépend du script `docker/mysql/initdb/01-oeuvres-test.sql` et du suffixe `_test` de l'environnement test.
-- La CI ne lance pas encore les tests PHPUnit ni MySQL.
+- La CI lance PHPUnit et les migrations sur un MySQL 8.4 jetable (travail « Tests Symfony et migrations »).
+- Une réponse de fichier est un `BinaryFileResponse` : `getContent()` est vide, il faut capturer la sortie de `sendContent()` (aide `corpsFichierServi()` du socle).
+- Pour éprouver les migrations avec des données sans toucher aux bases de développement ni de test, créer une base jetable et la cibler par `DATABASE_URL` ; `doctrine:migrations:migrate prev` puis `latest` suffisent, et `migrate first` détruit les tables. La procédure est dans `docs/guide/verifications.md`.
 - Vérifier les changements d'interface dans un navigateur lorsque possible ; les commandes techniques sont dans `docs/guide/verifications.md`.

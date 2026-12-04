@@ -46,6 +46,54 @@ jobs:
       - run: php bin/console lint:yaml config
       - run: php bin/console lint:container
 
+  tests:
+    name: Tests Symfony et migrations
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: back
+    services:
+      database:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_local
+          MYSQL_DATABASE: oeuvres
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -pci_local --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      # Base et secret de CI jetables ; aucun secret de production n'est utilisé ici.
+      APP_SECRET: placeholder-ci
+      DATABASE_URL: "mysql://root:ci_local@127.0.0.1:3306/oeuvres?serverVersion=8.4.0&charset=utf8mb4"
+      MAILER_DSN: "null://null"
+      MAILER_FROM: "CI <no-reply@ci.local>"
+      FRONT_BASE_URL: "http://localhost:3000"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Migrations sur base vide
+        run: |
+          php bin/console doctrine:migrations:migrate --no-interaction
+          php bin/console doctrine:schema:validate
+      - name: Migrations avec données, aller et retour
+        run: |
+          php bin/console dbal:run-sql "INSERT INTO oeuvre (slug, titre_fr, statut, visible_index, ordre_index, ordre_serie, prix_sur_demande, created_at, updated_at) VALUES ('ci-brouillon', 'CI brouillon', 'brouillon', 0, 0, 0, 0, NOW(), NOW()), ('ci-publiee', 'CI publiée', 'publie', 1, 0, 0, 0, NOW(), NOW())"
+          php bin/console dbal:run-sql "UPDATE oeuvre SET mise_en_avant = 1 WHERE slug = 'ci-publiee'"
+          php bin/console doctrine:migrations:migrate prev --no-interaction
+          php bin/console doctrine:migrations:migrate latest --no-interaction
+          php bin/console doctrine:schema:validate
+      - name: PHPUnit
+        run: php vendor/bin/phpunit
+
   docker:
     name: Docker
     runs-on: ubuntu-latest

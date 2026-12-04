@@ -10,6 +10,7 @@ export default defineConfig({
       { text: 'Présentation', link: '/guide/projet' },
       { text: 'Développement', link: '/guide/developpement' },
       { text: 'Modèle métier', link: '/guide/modele-metier' },
+      { text: 'Contrat API', link: '/guide/contrat-api' },
       { text: 'Authentification', link: '/guide/authentification' },
       { text: 'Intégration Penpot', link: '/guide/penpot' },
       { text: 'Vérifications', link: '/guide/verifications' },

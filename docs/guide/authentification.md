@@ -44,7 +44,7 @@ Toutes les routes sont sous `/api/admin`, servies par Symfony. Le front Next.js 
 
 - `front/app/administration/connexion` : formulaire d'adresse e-mail pour recevoir le lien, avec bascule vers la connexion par mot de passe. La maquette Penpot « Connexion » a servi de référence ; les états validés restent à confronter au design system final.
 - `front/app/administration/connexion/lien` : page intermédiaire ouverte par le lien de l'e-mail ; la session n'est ouverte qu'après la confirmation explicite.
-- `front/app/administration` : espace protégé qui vérifie la session côté serveur et propose la déconnexion. La gestion des œuvres n'y est pas encore exposée.
+- `front/app/administration` : espace protégé qui vérifie la session côté serveur et propose la déconnexion. La gestion des œuvres n'est pas exposée dans cette interface : elle n'existe pour l'instant que sous forme d'API ([contrat API](/guide/contrat-api)).
 
 Le front relaie `/api/admin` vers Symfony (proxy dans `front/next.config.ts`, origine configurable par `BACK_ORIGIN`). Aucun secret n'est stocké dans le navigateur : le cookie de session est `HttpOnly`.
 

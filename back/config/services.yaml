@@ -9,6 +9,23 @@
 parameters:
     app.front_url: '%env(FRONT_BASE_URL)%'
     app.mailer_from: '%env(MAILER_FROM)%'
+    # Médias : stockage sur disque hors de public/, servi par Symfony.
+    # Décisions du 4 décembre 2026, voir docs/guide/contrat-api.md.
+    app.media_dir: '%kernel.project_dir%/var/medias'
+    app.media_url_prefix: '/medias'
+    app.media_max_bytes: 15728640
+    # Vidéo servie telle quelle, sans transcodage (décision du 4 décembre 2026).
+    # 500 Mo tient dans une seule requête ; au-delà, il faudrait un dépôt
+    # fractionné, qui n'existe pas.
+    app.video_max_bytes: 524288000
+    app.sous_titre_max_bytes: 1048576
+    app.sous_titre_url_prefix: '/sous-titres'
+
+# Les tests déposent de vrais fichiers : ils doivent le faire dans un stockage
+# distinct de celui du développement, que le nettoyage des tests vide.
+when@test:
+    parameters:
+        app.media_dir: '%kernel.project_dir%/var/medias-test'
 
 services:
     # default configuration for services in *this* file
